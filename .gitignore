@@ -1,0 +1,17 @@
+# macOS / Xcode
+
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# Logs and local artefacts
+*.log
+.DS_Store
+/tmp/
+
+# Editor
+.vscode/
+.idea/

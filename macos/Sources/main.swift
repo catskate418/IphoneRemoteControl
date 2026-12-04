@@ -2,6 +2,7 @@ import AppKit
 import CoreAudio
 import CoreBluetooth
 import MediaPlayer
+import ServiceManagement
 
 // MARK: - Protocol
 
@@ -388,6 +389,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             signalSources.append(source)
         }
 
+        signal(SIGQUIT, SIG_IGN)
+        let loginSource = DispatchSource.makeSignalSource(signal: SIGQUIT, queue: .main)
+        loginSource.setEventHandler { [weak self] in
+            self?.toggleLaunchAtLogin()
+            Log.write("login item status=\(SMAppService.mainApp.status.rawValue) (1=enabled 0=notRegistered 2=requiresApproval 3=notFound)")
+        }
+        loginSource.resume()
+        signalSources.append(loginSource)
+
         Log.write("=== MacRemote started ===")
     }
 
@@ -450,6 +460,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateTitle()
     }
 
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+                Log.write("launch at login: off")
+            } else {
+                try SMAppService.mainApp.register()
+                Log.write("launch at login: on")
+            }
+        } catch {
+            Log.write("launch at login failed: \(error.localizedDescription)")
+            // Surface it: a silent failure here is invisible otherwise.
+            let alert = NSAlert()
+            alert.messageText = "Could not change login item"
+            alert.informativeText = error.localizedDescription
+                + "\n\nMove MacRemote to /Applications and try again."
+            alert.alertStyle = .warning
+            alert.runModal()
+        }
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
@@ -492,6 +523,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggleProxy.state = userEnabled ? .on : .off
         menu.addItem(toggleProxy)
 
+        let login = NSMenuItem(
+            title: "Launch at Login",
+            action: #selector(toggleLaunchAtLogin),
+            keyEquivalent: ""
+        )
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+
         menu.addItem(.separator())
 
         let hint = NSMenuItem(title: "F7 / F8 / F9 — previous, play/pause, next", action: nil, keyEquivalent: "")
@@ -503,7 +543,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+// MARK: - Single instance
+
+/// Two copies would fight over the same BLE connection and the Now Playing
+/// slot, so a second launch just steps aside.
+func exitIfAlreadyRunning() {
+    guard let bundleID = Bundle.main.bundleIdentifier else { return }
+    let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        .filter { $0.processIdentifier != getpid() }
+    guard let first = others.first else { return }
+    Log.write("another instance is running (pid \(first.processIdentifier)) — exiting")
+    exit(0)
+}
+
 // MARK: - Entry point
+
+exitIfAlreadyRunning()
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

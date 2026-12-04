@@ -48,29 +48,43 @@ The two ❌ rows are platform restrictions, not missing features — see
 
 ## Install
 
-### 1. Mac
+Two commands, no arguments:
 
 ```bash
-make mac
-open macos/build/MacRemote.app
+make install-mac   # builds and installs to /Applications, then launches
+make install       # builds and installs the iOS app on your paired iPhone
 ```
 
-A ⏯ icon appears in the menu bar. Click it for status and a kill switch for the
-key interception.
+`make install` finds your iPhone and your signing team automatically. Override
+them if needed: `make install DEVICE=<udid> TEAM=<teamid>`.
 
-### 2. iPhone
-
-```bash
-xcrun devicectl list devices          # find your UDID
-make install DEVICE=<udid>
-```
-
-Open **iPhone Remote** once, grant Bluetooth, then leave it running in the
-background. It reconnects to the Mac automatically.
-
-### 3. Done
+Open **iPhone Remote** once on the phone, grant Bluetooth, then leave it
+running. It reconnects to the Mac automatically.
 
 Press F8. The phone pauses. Press F8 again. It resumes.
+
+### Launch at login
+
+MacRemote adds itself to the menu bar, not the Dock. To start it automatically,
+open the menu and enable **Launch at Login** — it uses `SMAppService`, so macOS
+manages it like any other login item and you can remove it in System Settings →
+General → Login Items.
+
+### Menu bar icon
+
+| Icon | Meaning |
+|---|---|
+| 📱 with waves | connected, iPhone playing — keys control the phone |
+| 📱 | connected, iPhone paused — keys belong to the Mac |
+| 📱̸ | iPhone app not running, or Bluetooth off |
+
+### Uninstall
+
+```bash
+make uninstall-mac
+```
+
+Turn off Launch at Login in the menu first, otherwise macOS keeps a stale entry.
 
 ## How the keys are routed
 

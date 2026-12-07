@@ -1,4 +1,4 @@
-# MacRemote
+# IphoneRemote
 
 **Control your iPhone's playback from your Mac keyboard.**
 
